@@ -31,3 +31,4 @@ class TaskNames:
     PURGE_FUNCTIONAL_TEST_ALERTS = "purge-functional-test-alerts"
     PURGE_OLD_ALERTS_FROM_PREVIEW_ENVIRONMENT = "purge-old-alerts-from-preview-environment"
     CHECK_API_KEY_EXPIRY = "check-api-key-expiry"
+    VALIDATE_ALERT_CONTENT = "validate-alert-content"
