@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import pytest
 
 from emergency_alerts_utils.clients.zendesk.zendesk_client import (
@@ -285,6 +287,40 @@ def test_zendesk_client_returns_none_for_no_admin_activity_ticket(zendesk_client
     )
 
     ticket_id = zendesk_client.get_open_admin_zendesk_ticket_id_for_email("test.user@digital.cabinet-office.gov.uk")
+    assert ticket_id is None
+
+
+def test_zendesk_client_queries_invalid_alert_content(zendesk_client, rmock):
+    id = str(uuid4())
+
+    rmock.request(
+        "GET",
+        ZendeskClient.ZENDESK_SEARCH_TICKETS_URL
+        + "?query=type%3Aticket+status%3Anew+status%3Aopen+%22Invalid+Alert+Content+in+Database%3A+"
+        + id
+        + "%22",
+        status_code=200,
+        json={"count": 2, "results": [{"id": 1234, "status": "closed"}, {"id": 5678, "status": "new"}]},
+    )
+
+    ticket_id = zendesk_client.get_open_invalid_alert_content_ticket_id_for_broadcast_id(id)
+    assert ticket_id == 5678
+
+
+def test_zendesk_client_returns_none_for_no_invalid_alert_content_ticket(zendesk_client, rmock):
+    id = str(uuid4())
+
+    rmock.request(
+        "GET",
+        ZendeskClient.ZENDESK_SEARCH_TICKETS_URL
+        + "?query=type%3Aticket+status%3Anew+status%3Aopen+%22Invalid+Alert+Content+in+Database%3A+"
+        + id
+        + "%22",
+        status_code=200,
+        json={"count": 0, "results": []},
+    )
+
+    ticket_id = zendesk_client.get_open_invalid_alert_content_ticket_id_for_broadcast_id(id)
     assert ticket_id is None
 
 
