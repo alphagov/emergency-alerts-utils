@@ -5,6 +5,8 @@ from flask import current_app
 
 from emergency_alerts_utils.admin_action import ADMIN_ZENDESK_TICKET_TITLE_PREFIX
 
+ZENDESK_INVALID_ALERT_CONTENT_TITLE_PREFIX = "Invalid Alert Content in Database:"
+
 
 class ZendeskError(Exception):
     def __init__(self, response):
@@ -47,23 +49,32 @@ class ZendeskClient:
         current_app.logger.info(f"Zendesk create ticket {ticket_id} succeeded")
         return ticket_id
 
-    def get_open_admin_zendesk_ticket_id_for_email(self, email) -> Optional[int]:
-        """
-        Get a ticket ID if there's an open ticket referring to admin activity out of hours.
-        Note that the email is expected to always be concerning the invidivual *becoming* an admin, not any approver.
-        """
-        params = {"query": f"type:ticket status:new status:open {ADMIN_ZENDESK_TICKET_TITLE_PREFIX} requester:{email}"}
-        response = requests.get(self.ZENDESK_SEARCH_TICKETS_URL, params=params, headers=self.headers())
+    def get_open_zendesk_ticket_id_for_query(self, query: str):
+        response = requests.get(self.ZENDESK_SEARCH_TICKETS_URL, params={"query": query}, headers=self.headers())
         json = response.json()
 
         for result in json["results"]:
             # The ZenDesk API seems to cache search results for a while.
             # If a ticket is recently closed our query will still return it, even containing the updated status
-            # property. As a workaround we just return the first one which is open/new in case there's a closed one.
+            # property. As a workaround we just return the first one which is open/new in case there's a closed one
+            # in the search results.
             if result["status"] == "new" or result["status"] == "open":
                 return result["id"]
 
         return None
+
+    def get_open_invalid_alert_content_ticket_id_for_broadcast_id(self, broadcast_id: str):
+        """Get a ticket ID if there's an open ticket referring to this broadcast ID"""
+        query = f'type:ticket status:new status:open "{ZENDESK_INVALID_ALERT_CONTENT_TITLE_PREFIX} {broadcast_id}"'
+        return self.get_open_zendesk_ticket_id_for_query(query)
+
+    def get_open_admin_zendesk_ticket_id_for_email(self, email) -> Optional[int]:
+        """
+        Get a ticket ID if there's an open ticket referring to admin activity out of hours.
+        Note that the email is expected to always be concerning the individual *becoming* an admin, not any approver.
+        """
+        query = f"type:ticket status:new status:open {ADMIN_ZENDESK_TICKET_TITLE_PREFIX} requester:{email}"
+        return self.get_open_zendesk_ticket_id_for_query(query)
 
     def update_ticket_priority_with_comment(self, ticket_id: int, priority: str, comment: str):
         if priority not in [
